@@ -65,7 +65,7 @@
          }
         @else 
         {
-          <small style="color:red">3. At least one upper case letter.<br></small>
+          <small style="color:red">4. At least one upper case letter.<br></small>
         }
         @if(error!=5)
         {
@@ -83,9 +83,25 @@
         {
           <small style="color:red">6. At least one number.<br></small>
         }
+        @if(error!=10)
+        {
+          <small>7. No spaces.<br></small>
+        }
+        @else
+        {
+          <small style="color:red">7. No spaces.<br></small>
+        }
         @if(error==7)
         {
           <label class="block text-sm/6 font-medium text-red-500">Different passwords</label>
+        }
+        @if(error==8)
+        {
+          <label class="block text-sm/6 font-medium text-red-500">Password does not meet the requirements</label>
+        }
+        @if(error==9)
+        {
+          <label class="block text-sm/6 font-medium text-red-500">Invalid email address</label>
         }
       </div>
        <div>

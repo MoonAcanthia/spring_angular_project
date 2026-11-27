@@ -78,6 +78,11 @@ export class Register
         this.error=6;
         return;
       }
+      else if(/\s/.test(formValue.password))
+      {
+        this.error=10;
+        return;
+      }
       else if(formValue.repeatPassword=='')
       {
         const element=document.querySelector<HTMLElement>('.mt-3');
@@ -94,16 +99,22 @@ export class Register
       }
       this.request.username= formValue.username;
       this.request.password= formValue.password;
-      this.userService.doRegister(this.request).subscribe
-      (
-         res => 
-        {
-          this.reg=res;
-        }
-      )
-      if(this.reg==0)
+      this.error = 0;
+      this.userService.doRegister(this.request).subscribe(res =>
       {
-        this.router.navigate(['/account-created']);
-      }
+        this.reg = res;
+        if(res == 0)
+        {
+          this.router.navigate(['/account-created']);
+        }
+        else if(res == 1)
+        {
+          this.error = 9;
+        }
+        else if(res == 2)
+        {
+          this.error = 8;
+        }
+      });
   }
 }

@@ -8,8 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.main.entities.Users;
 import com.main.login.LoginRequest;
 import com.main.login.LoginResponse;
+import com.main.login.MeResponse;
 import com.main.repositories.UserRepository;
 import com.main.services.JwtService;
 
@@ -247,8 +248,14 @@ public class UserController
 
     }    
 
+    @GetMapping("/me")
+    public ResponseEntity<MeResponse> me(@AuthenticationPrincipal Users user)
+    {
+        return ResponseEntity.ok(new MeResponse(user.getUsername(), user.getRole()));
+    }
+
     @GetMapping("/getUsers")
-    public ResponseEntity<List<Users>> getUsers(@CookieValue("token") String cookieValue)
+    public ResponseEntity<List<Users>> getUsers()
     {
         return ResponseEntity.ok(userRepository.getAllUsers());
     }

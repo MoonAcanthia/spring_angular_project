@@ -66,6 +66,11 @@ export class PasswordReset
         this.error=6;
         return;
       }
+      else if(/\s/.test(formValue.password))
+      {
+        this.error=10;
+        return;
+      }
       else if(formValue.repeatPassword=='')
       {
         const element=document.querySelector<HTMLElement>('.mt-3');
@@ -88,6 +93,10 @@ export class PasswordReset
         if(res == 1)
         {
           this.router.navigate(['/reset-success']);
+        }
+        else if(res == 2)
+        {
+          this.error = 9;
         }
         else if(res == 3)
         {

@@ -43,6 +43,12 @@ export class UserService
     return this.http.post<number>(`${this.apiUrl}/password_reset`,[password_token,password]);
   }
 
+  //me
+  doGet_Me()
+  {
+    return this.http.get<{ username: string; role: string }>(`${this.apiUrl}/me`);
+  }
+
   //get_users
   doGet_Users()
   {

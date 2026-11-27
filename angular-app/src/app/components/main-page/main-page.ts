@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { Router } from '@angular/router';
 import { UserService } from '../../services/user.service';
 
 
@@ -13,15 +14,16 @@ export class MainPage
 {
  
 
-  username:String=history.state.username;
+  username = '';
+  role = '';
   data: any[] = [];
 
   sortColumn: string = '';
   sortDirection: 'asc' | 'desc' = 'asc';
 
-  constructor(private userService: UserService)
+  constructor(private userService: UserService, private router: Router)
   {
-    
+
   }
   sortOn(column: string) 
   {
@@ -53,7 +55,15 @@ export class MainPage
   
   ngOnInit(): void 
   {
-    
+    this.userService.doGet_Me().subscribe({
+      next: (me) =>
+      {
+        this.username = me.username;
+        this.role = me.role;
+      },
+      error: () => this.router.navigate(['/login'])
+    });
+
     this.userService.doGet_Users().subscribe
      ({
       next:(res) => 

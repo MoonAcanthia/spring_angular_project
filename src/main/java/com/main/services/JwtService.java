@@ -4,13 +4,10 @@ import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Properties;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -29,7 +26,12 @@ public class JwtService
 {
 
 
-    public String SECRET="f429ec54f354b72bed77a5c0afedecb91f347f479a09f74f4107592764b56d1c";
+    private final String secret;
+
+    public JwtService(@Value("${jwt.secret}") String secret)
+    {
+        this.secret = secret;
+    }
 
     PasswordEncoder passwordEncoder =PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
@@ -56,7 +58,7 @@ public class JwtService
     private Key getSignKey() 
     {
         
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET);
+        byte[] keyBytes = Decoders.BASE64.decode(secret);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
@@ -108,24 +110,6 @@ public class JwtService
         return passwordEncoder.matches(password, user.getPassword());
     }
 
-    @Bean
-    public JavaMailSender getJavaMailSender() 
-    {
-        JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
-        mailSender.setHost("sandbox.smtp.mailtrap.io");
-        mailSender.setPort(2525);
-    
-         mailSender.setUsername("04ac29e758b7cb");
-        mailSender.setPassword("d5b88ce824de19");
-    
-        Properties props = mailSender.getJavaMailProperties();
-        props.put("mail.transport.protocol", "smtp");
-         props.put("mail.smtp.auth", "true");
-        props.put("mail.smtp.starttls.enable", "true");
-        props.put("mail.debug", "true");
-    
-        return mailSender;
-    }
     public boolean patternMatches(String emailAddress) 
     {
         String regexPattern = "^[a-zA-Z0-9_!#$%&'*+/=?`{|}~^.-]+@[a-zA-Z0-9.-]+$";
@@ -133,11 +117,12 @@ public class JwtService
         .matcher(emailAddress)
         .matches();
     }
+    private static final Pattern PASSWORD_PATTERN = Pattern.compile(
+        "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>/?])(?!.*\\s).{8,20}$"
+    );
+
     public boolean passwordValid(String password)
     {
-        String regexPattern="(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=])(?=\\S+$).{8,}";
-        return Pattern.compile(regexPattern)
-        .matcher(password)
-        .matches();
+        return password != null && PASSWORD_PATTERN.matcher(password).matches();
     }
 }

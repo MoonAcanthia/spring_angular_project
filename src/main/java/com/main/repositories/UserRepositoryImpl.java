@@ -118,7 +118,7 @@ public class UserRepositoryImpl implements UserRepository
     @Override
     public List<Users> getAllUsers()
     {
-        String allQuery = "SELECT ID,USERNAME,ROLE FROM users"; //change without password
+        String allQuery = "SELECT ID,USERNAME,ROLE,AUTHENTICATED FROM users"; //change without password
         List <Users> UserList=jdbcTemplate.query(allQuery,new CustomRowMapper());
         return UserList;
     }

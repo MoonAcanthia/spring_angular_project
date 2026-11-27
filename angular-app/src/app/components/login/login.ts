@@ -58,6 +58,7 @@ export class Login
         document.cookie="token="+res.token+"; max-age=3600; Secure=true";
         this.error=0;
         console.log("Received Response: "+res.token);
+        // TODO: usunac przed wdrozeniem - logowanie loginu i hasla w konsoli
         console.log(this.request.username);
         console.log(this.request.password);
         this.router.navigate(['/main-page'],{state:{username:this.request.username}});
@@ -65,6 +66,7 @@ export class Login
       {
         this.error=1;
         console.log("Error Received Response: "+err);
+        // TODO: usunac przed wdrozeniem - logowanie loginu i hasla w konsoli
         console.log(formValue.username);
         console.log(formValue.password);
         
