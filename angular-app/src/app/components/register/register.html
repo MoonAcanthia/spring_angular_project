@@ -9,7 +9,7 @@
         <div class="mt-1">
           <input id="username" type="username" formControlName="username"  placeholder="Enter email" class="block w-full rounded-md bg-white px-3 py-1.5 text-base text-gray-900 outline-1 -outline-offset-1 outline-gray-300 placeholder:text-gray-400 focus:outline-2 focus:-outline-offset-2 focus:outline-indigo-600 sm:text-sm/6" />
         </div>
-      @if (reg==1)
+      @if (error==9)
       {
         <label class="block text-sm/6 font-medium text-red-500">Wrong format of email</label>
       }
@@ -99,9 +99,9 @@
         {
           <label class="block text-sm/6 font-medium text-red-500">Password does not meet the requirements</label>
         }
-        @if(error==9)
+        @if(error==11)
         {
-          <label class="block text-sm/6 font-medium text-red-500">Invalid email address</label>
+          <label class="block text-sm/6 font-medium text-red-500">Something went wrong. Please try again later.</label>
         }
       </div>
        <div>

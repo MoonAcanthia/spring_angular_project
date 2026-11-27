@@ -11,24 +11,16 @@ import { Router} from '@angular/router';
 })
 export class Auth implements OnInit
 {
+  status: 'pending' | 'ok' | 'expired' = 'pending';
+
   constructor(private userService: UserService, private router: Router){}
-  ngOnInit(): void 
+  ngOnInit(): void
   {
-    const str: string = window.location.href;
-    console.log(str);
-    const result: string[] = str.split("auth_token=");
-    console.log(result[1]);
-    this.userService.doAuth(result[1]).subscribe
-    ({
-      next:(res) => 
-      {
-       
-        console.log("Done");
-      }, error:(err) => 
-      {
-        console.log("Error Received Response: "+err);
-      }
-    })
+    const result: string[] = window.location.href.split("auth_token=");
+    this.userService.doAuth(result[1]).subscribe({
+      next: () => this.status = 'ok',
+      error: () => this.status = 'expired'
+    });
   }
   redirect()
   {

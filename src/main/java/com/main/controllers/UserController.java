@@ -1,16 +1,22 @@
 package com.main.controllers;
 
 
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
-import java.util.Random;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,8 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.main.entities.Users;
+import com.main.login.ApiError;
 import com.main.login.LoginRequest;
-import com.main.login.LoginResponse;
 import com.main.login.MeResponse;
 import com.main.repositories.UserRepository;
 import com.main.services.JwtService;
@@ -28,13 +34,12 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 
-@CrossOrigin(origins="http://localhost:4200")
 @RestController
 @RequestMapping("/api")
 public class UserController
 {
-
-    
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final UserRepository userRepository;
 
@@ -42,211 +47,155 @@ public class UserController
 
     private final JwtService jwtService;
 
-    public UserController(UserRepository userRepository, JavaMailSender emailSender, JwtService jwtService)
+    private final String appUrl;
+
+    public UserController(UserRepository userRepository, JavaMailSender emailSender, JwtService jwtService,
+                          @Value("${app.url}") String appUrl)
     {
         this.userRepository = userRepository;
         this.emailSender = emailSender;
         this.jwtService = jwtService;
+        this.appUrl = appUrl;
+    }
+
+    private boolean sendMail(String to, String subject, String html)
+    {
+        try
+        {
+            MimeMessage message = emailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
+            helper.setFrom("Patric@domek.com");
+            helper.setTo(to);
+            helper.setSubject(subject);
+            helper.setText(html, true);
+            emailSender.send(message);
+            return true;
+        }
+        catch (MailException | MessagingException e)
+        {
+            log.error("Nie udalo sie wyslac maila do {}", to, e);
+            return false;
+        }
+    }
+
+    private String newToken()
+    {
+        byte[] bytes = new byte[32];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     //post
 
     @PostMapping("/register")
-    public ResponseEntity<Integer> createAccount(@RequestBody LoginRequest loginRequest) throws MessagingException
+    public ResponseEntity<ApiError> createAccount(@RequestBody LoginRequest loginRequest)
     {
-       
         String username = loginRequest.getUsername();
-        String password=loginRequest.getPassword();
+        String password = loginRequest.getPassword();
         if(!jwtService.patternMatches(username))
         {
-            return ResponseEntity.ok(1);
+            return ResponseEntity.badRequest().body(new ApiError("INVALID_EMAIL"));
         }
-        else if(!jwtService.passwordValid(password))
+        if(!jwtService.passwordValid(password))
         {
-            return ResponseEntity.ok(2);
+            return ResponseEntity.badRequest().body(new ApiError("INVALID_PASSWORD"));
+        }
+        if(userRepository.getUserByName(username) == null)
+        {
+            String authToken = newToken();
+            userRepository.addUserWithEmailAuth(username, jwtService.PasswordEncrypt(password), authToken);
+            sendMail(username, "Welcome",
+                    "<a href=" + appUrl + "/auth?auth_token=" + authToken + ">Authenticate</a>");
         }
         else
         {
-            String text="<a href=http://localhost:4200/auth?auth_token=";
-            if(userRepository.getUserByName(username)==null)
-            {
-                Random rand = new Random();
-                int auth_token=0;
-                for(int i=1; i<=100000000;i=i*10)
-                {
-                    int n = rand.nextInt(8);
-                    n++;
-                    auth_token=auth_token+n*i;
-                }
-                text+=auth_token+">Authenticate</a>";
-                password=jwtService.PasswordEncrypt(password);
-                userRepository.addUser(username, password);
-                MimeMessage message = emailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
-                helper.setFrom("Patric@domek.com");
-                helper.setTo(username);
-                helper.setSubject("Welcome");
-                helper.setText(text,true);
-                try
-                {
-                    emailSender.send(message);
-                    Users user = userRepository.getUserByName(username);
-                    userRepository.addEmailAuth(user,auth_token);
-                }
-                catch(MailException e)
-                {
-                
-                }
-            }
-            else 
-            {
-                String reminder="You tried to create account with email that already exist in our database!";
-                MimeMessage message = emailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
-                helper.setFrom("Patric@domek.com");
-                helper.setTo(username);
-                helper.setSubject("Account");
-                helper.setText(reminder,true);
-                emailSender.send(message);
-            }
-        } 
-       return ResponseEntity.ok(0);
+            sendMail(username, "Account",
+                    "You tried to create account with email that already exist in our database!");
+        }
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/auth")
-    public void authenticateAccount(@RequestBody String auth_token)
+    public ResponseEntity<ApiError> authenticateAccount(@RequestBody String auth_token)
     {
         Users user = userRepository.emailAuth(auth_token);
-        if(user!=null)
+        if(user == null)
         {
-            userRepository.updateUserAuth(user.getId());
+            return ResponseEntity.status(HttpStatus.GONE).body(new ApiError("LINK_EXPIRED"));
         }
+        userRepository.updateUserAuth(user.getId());
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/password")
-    public void remindPassword(@RequestBody String email) throws MessagingException
+    public void remindPassword(@RequestBody String email)
     {
         Users user = userRepository.getUserByName(email);
-        if(user!=null)
+        if(user == null)
         {
-           int password_token=userRepository.checkPassword(user);
-           if( password_token!=0)
-           {
-                String text="<a href=http://localhost:4200/password-reset?token=";
-                text+=password_token+">Reset password</a>";
-                MimeMessage message = emailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
-                helper.setFrom("Patric@domek.com");
-                helper.setTo(user.getUsername());
-                helper.setSubject("Password reset");
-                helper.setText(text,true);
-                try
-                {
-                    userRepository.refreshPasswordReset(user);
-                    emailSender.send(message);
-                }
-                catch(MailException e)
-                {
-                
-                }
-           }
-           else if(password_token==0)
-           {
-                Random rand = new Random();
-                int new_token=0;
-                for(int i=1; i<=100000000;i=i*10)
-                {
-                    int n = rand.nextInt(8);
-                    n++;
-                    new_token=new_token+n*i;
-                }
-                userRepository.addPasswordRemind(user,new_token);
-                String text="<a href=http://localhost:4200/password-reset?token=";
-                text+=new_token+">Reset password</a>";
-                MimeMessage message = emailSender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
-                helper.setFrom("Patric@domek.com");
-                helper.setTo(user.getUsername());
-                helper.setSubject("Password reset");
-                helper.setText(text,true);
-                try
-                {
-                    emailSender.send(message);
-                }
-                catch(MailException e)
-                {
-                
-                }
-
-           }
+            return;
         }
+        String passwordToken = newToken();
+        userRepository.savePasswordRemind(user, passwordToken);
+        sendMail(user.getUsername(), "Password reset",
+                "<a href=" + appUrl + "/password-reset?token=" + passwordToken + ">Reset password</a>");
     }
 
     @PostMapping("/password_reset")
-    public ResponseEntity<Integer> resetPassword(@RequestBody String[] tablepass)
+    public ResponseEntity<ApiError> resetPassword(@RequestBody String[] tablepass)
     {
-        if(!jwtService.passwordValid(tablepass[1]))
+        if(tablepass.length < 2 || !jwtService.passwordValid(tablepass[1]))
         {
-            return ResponseEntity.ok(2);
+            return ResponseEntity.badRequest().body(new ApiError("INVALID_PASSWORD"));
         }
-        String encrypted=jwtService.PasswordEncrypt(tablepass[1]);
-        if(userRepository.updatePassword(tablepass[0], encrypted))
+        if(!userRepository.updatePassword(tablepass[0], jwtService.PasswordEncrypt(tablepass[1])))
         {
-            return ResponseEntity.ok(1);
+            return ResponseEntity.status(HttpStatus.GONE).body(new ApiError("LINK_EXPIRED"));
         }
-        return ResponseEntity.ok(3);
+        return ResponseEntity.ok().build();
     }
-    
-    @PostMapping("/login")
-    public LoginResponse authenticateAndGetToken(@RequestBody LoginRequest loginRequest) throws MessagingException
-    { 
-        Users user = userRepository.getUserByName(loginRequest.getUsername());
-        if (user!=null) 
-        {
-            if(jwtService.validatePassword(loginRequest.getPassword(), user))
-            {
-                if(user.isEnabled())
-                {
-                    LoginResponse token = new LoginResponse();
-                    token.setToken(jwtService.generateToken(loginRequest.getUsername(),user));
-                    if(jwtService.validateToken(token.getToken(), user))
-                    {
-                        return token;
-                    }
-                    else
-                    {
-                    throw new UsernameNotFoundException("Invalid user request!");
-                    }
-                }
-                else
-                {
-                    String text="<a href=http://localhost:4200/auth?auth_token=";
-                    String reminder="<h2> You try to login with user who is not authenticated, click link below to authenticate<br></h2>";
-                    int refreshedToken=userRepository.refreshEmailAuth(user);
-                    text+=refreshedToken+">Authenticate</a>";
-                    reminder+=text;
-                    MimeMessage message = emailSender.createMimeMessage();
-                    MimeMessageHelper helper = new MimeMessageHelper(message, "utf-8");
-                    helper.setFrom("Patric@domek.com");
-                    helper.setTo(user.getUsername());
-                    helper.setSubject("AccountRemind");
-                    helper.setText(reminder,true);
-                    emailSender.send(message);
-                    throw new UsernameNotFoundException("Invalid user request!");
-                }
-                
-            }
-            else
-            {
-                throw new UsernameNotFoundException("Invalid user request!");
-            }
-        } 
-        else 
-        {
-            throw new UsernameNotFoundException("Invalid user request!");
-        }
 
-    }    
+    @PostMapping("/login")
+    public ResponseEntity<ApiError> authenticateAndGetToken(@RequestBody LoginRequest loginRequest)
+    {
+        Users user = userRepository.getUserByName(loginRequest.getUsername());
+        if(user == null || !jwtService.validatePassword(loginRequest.getPassword(), user))
+        {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiError("INVALID_CREDENTIALS"));
+        }
+        if(!user.isEnabled())
+        {
+            String refreshedToken = newToken();
+            userRepository.refreshEmailAuth(user, refreshedToken);
+            sendMail(user.getUsername(), "AccountRemind",
+                    "<h2> You try to login with user who is not authenticated, click link below to authenticate<br></h2>"
+                    + "<a href=" + appUrl + "/auth?auth_token=" + refreshedToken + ">Authenticate</a>");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError("ACCOUNT_NOT_ACTIVATED"));
+        }
+        String jwt = jwtService.generateToken(loginRequest.getUsername(), user);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, tokenCookie(jwt, Duration.ofHours(1)).toString())
+                .build();
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout()
+    {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, tokenCookie("", Duration.ZERO).toString())
+                .build();
+    }
+
+    private ResponseCookie tokenCookie(String value, Duration maxAge)
+    {
+        return ResponseCookie.from("token", value)
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Strict")
+                .path("/")
+                .maxAge(maxAge)
+                .build();
+    }
 
     @GetMapping("/me")
     public ResponseEntity<MeResponse> me(@AuthenticationPrincipal Users user)

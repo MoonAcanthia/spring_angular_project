@@ -3,6 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { UserService } from '../../services/user.service';
 import { LoginRequest } from '../../models/login-request';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-register',
@@ -13,7 +14,6 @@ import { Router } from '@angular/router';
 export class Register 
 {
   showPassword = false;
-  reg: number=0;
   specialCh: RegExp = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/;
   constructor(private userService: UserService, private router: Router){}
 
@@ -100,20 +100,13 @@ export class Register
       this.request.username= formValue.username;
       this.request.password= formValue.password;
       this.error = 0;
-      this.userService.doRegister(this.request).subscribe(res =>
-      {
-        this.reg = res;
-        if(res == 0)
+      this.userService.doRegister(this.request).subscribe({
+        next: () => this.router.navigate(['/account-created']),
+        error: (err: HttpErrorResponse) =>
         {
-          this.router.navigate(['/account-created']);
-        }
-        else if(res == 1)
-        {
-          this.error = 9;
-        }
-        else if(res == 2)
-        {
-          this.error = 8;
+          if(err.error?.code === 'INVALID_EMAIL') this.error = 9;
+          else if(err.error?.code === 'INVALID_PASSWORD') this.error = 8;
+          else this.error = 11;
         }
       });
   }

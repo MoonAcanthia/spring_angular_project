@@ -3,6 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { LoginRequest } from '../../models/login-request';
 import { UserService } from '../../services/user.service';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-login',
@@ -53,18 +54,16 @@ export class Login
 
     this.userService.doLogin(this.request).subscribe
     ({
-      next:(res) => 
+      next:() =>
       {
-        document.cookie="token="+res.token+"; max-age=3600; Secure=true";
         this.error=0;
-        console.log("Received Response: "+res.token);
         // TODO: usunac przed wdrozeniem - logowanie loginu i hasla w konsoli
         console.log(this.request.username);
         console.log(this.request.password);
-        this.router.navigate(['/main-page'],{state:{username:this.request.username}});
-      }, error:(err) => 
+        this.router.navigate(['/main-page']);
+      }, error:(err: HttpErrorResponse) =>
       {
-        this.error=1;
+        this.error = err.status === 403 ? 2 : 1;
         console.log("Error Received Response: "+err);
         // TODO: usunac przed wdrozeniem - logowanie loginu i hasla w konsoli
         console.log(formValue.username);

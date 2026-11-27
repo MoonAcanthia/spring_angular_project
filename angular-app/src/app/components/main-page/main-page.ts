@@ -60,22 +60,35 @@ export class MainPage
       {
         this.username = me.username;
         this.role = me.role;
+        if (this.role === 'admin')
+        {
+          this.loadUsers();
+        }
       },
       error: () => this.router.navigate(['/login'])
     });
+  }
 
-    this.userService.doGet_Users().subscribe
-     ({
-      next:(res) => 
+  logout()
+  {
+    this.userService.doLogout().subscribe({
+      next: () => this.router.navigate(['/login']),
+      error: () => this.router.navigate(['/login'])
+    });
+  }
+
+  private loadUsers()
+  {
+    this.userService.doGet_Users().subscribe({
+      next: (res) =>
       {
-        
-        this.data=res;
-        console.log("Done");
-      }, error:(err) => 
+        this.data = res;
+      },
+      error: (err) =>
       {
-        console.log("Error Received Response: "+err);
+        console.log("Error Received Response: " + err);
       }
-    })
+    });
   }
 
 }

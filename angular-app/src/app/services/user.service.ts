@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { LoginResponse } from '../models/login-response';
 import { LoginRequest } from '../models/login-request';
 
 @Injectable({
@@ -14,21 +13,27 @@ export class UserService
   constructor(private http: HttpClient) {}
 
   //register
-  doRegister(request: LoginRequest):Observable<number>
+  doRegister(request: LoginRequest):Observable<void>
   {
-    return this.http.post<number>(`${this.apiUrl}/register`,request);
+    return this.http.post<void>(`${this.apiUrl}/register`,request);
   }
 
   //auth
   doAuth(token: string)
   {
-    return this.http.post<LoginResponse>(`${this.apiUrl}/auth`,token);
+    return this.http.post<void>(`${this.apiUrl}/auth`,token);
   }
 
   //login
-  doLogin(request: LoginRequest):Observable<LoginResponse>
+  doLogin(request: LoginRequest):Observable<void>
   {
-    return this.http.post<LoginResponse>(`${this.apiUrl}/login`,request);
+    return this.http.post<void>(`${this.apiUrl}/login`,request);
+  }
+
+  //logout
+  doLogout():Observable<void>
+  {
+    return this.http.post<void>(`${this.apiUrl}/logout`,null);
   }
 
   //remind_password
@@ -38,9 +43,9 @@ export class UserService
   }
 
   //reset_password
-  doReset_Password(password_token:String, password:String)
+  doReset_Password(password_token:String, password:String):Observable<void>
   {
-    return this.http.post<number>(`${this.apiUrl}/password_reset`,[password_token,password]);
+    return this.http.post<void>(`${this.apiUrl}/password_reset`,[password_token,password]);
   }
 
   //me
@@ -52,6 +57,6 @@ export class UserService
   //get_users
   doGet_Users()
   {
-    return this.http.get<Array<JSON>>(`${this.apiUrl}/getUsers`,{ withCredentials: true });
+    return this.http.get<Array<JSON>>(`${this.apiUrl}/getUsers`);
   }
 }
